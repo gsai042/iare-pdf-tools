@@ -1,99 +1,1636 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#101827" />
-  <meta name="description" content="A modern, private PDF toolbox made for IARE students." />
-  <title>IARE PDF Tools — Student PDF Workspace</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f7f9">
+  <meta name="description" content="Browser-local PDF tools for IARE students to merge notes, split question banks, rotate scans, and pack images into PDFs.">
+  <meta name="unslop-pass" content="9-motion">
+  <title>IARE PDF — Student PDF Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --raised: #eef1f6;
+      --line: rgba(17, 24, 39, 0.08);
+      --line-strong: rgba(17, 24, 39, 0.16);
+      --text: #111827;
+      --text-secondary: #4b5565;
+      --text-muted: #5c6678;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: rgba(29, 78, 216, 0.08);
+      --positive: #15803d;
+      --positive-bg: #f0fdf4;
+      --negative: #b91c1c;
+      --negative-bg: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
+      --shadow-float: 0 8px 24px rgba(17, 24, 39, 0.06);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--line);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 12px 24px;
+      text-decoration: none;
+      color: var(--text);
+      border-radius: 8px;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--text);
+      color: var(--surface);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .side-label {
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 16px;
+      color: var(--text-muted);
+      padding: 8px 12px;
+      letter-spacing: 0.01em;
+    }
+
+    .nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav-item {
+      height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
+    }
+
+    .nav-icon {
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: color 150ms var(--ease);
+    }
+
+    .nav-item:hover {
+      background: var(--raised);
+      color: var(--text);
+    }
+
+    .nav-item:hover .nav-icon {
+      color: var(--text-secondary);
+    }
+
+    .nav-item.active {
+      background: var(--raised);
+      color: var(--text);
+    }
+
+    .nav-item.active .nav-icon {
+      color: var(--accent);
+    }
+
+    .nav-item:active {
+      transform: scale(0.98);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 16px 12px 0;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--positive);
+      flex-shrink: 0;
+    }
+
+    /* Main Column */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 64px;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mobile-menu {
+      display: none;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      place-items: center;
+    }
+
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--text-muted);
+    }
+
+    .crumb-current {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .top-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .content-wrap {
+      width: 100%;
+      max-width: 1320px;
+      padding: 24px 32px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 500px);
+      align-items: center;
+      gap: 48px;
+      padding: 16px 0 36px;
+    }
+
+    .hero-copy {
+      max-width: 520px;
+      animation: fadeRise 340ms var(--ease) both;
+    }
+
+    .hero-kicker {
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      margin: 0 0 16px;
+      font-size: clamp(36px, 4vw, 52px);
+      line-height: 1.06;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .hero-sub {
+      margin: 0 0 24px;
+      max-width: 34rem;
+      font-size: 16px;
+      line-height: 24px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      height: 44px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 150ms var(--ease), transform 150ms var(--ease);
+    }
+
+    .primary-btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-btn {
+      height: 44px;
+      padding: 0 16px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+    }
+
+    .secondary-btn:hover {
+      background: var(--raised);
+      border-color: rgba(17, 24, 39, 0.24);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .hero-note {
+      margin-top: 16px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Hero Product Preview (Moment + Signature) */
+    .hero-preview {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: var(--shadow-float);
+      animation: fadeRise 380ms var(--ease) 60ms both;
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+
+    .preview-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .preview-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .doc-stack {
+      display: grid;
+      gap: 8px;
+    }
+
+    .doc-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .doc-row:hover {
+      background: var(--bg);
+      border-color: var(--line-strong);
+    }
+
+    .doc-row.is-selected {
+      background: var(--bg);
+      border-color: rgba(29, 78, 216, 0.28);
+    }
+
+    .page-thumb {
+      width: 32px;
+      height: 40px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 6px 4px;
+      flex-shrink: 0;
+    }
+
+    .page-thumb::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      right: -1px;
+      width: 10px;
+      height: 10px;
+      background: linear-gradient(225deg, var(--bg) 50%, var(--line-strong) 50%);
+      border-bottom-left-radius: 3px;
+    }
+
+    .page-thumb-lines {
+      display: grid;
+      gap: 3px;
+    }
+
+    .page-thumb-lines span {
+      display: block;
+      height: 2px;
+      border-radius: 1px;
+      background: rgba(17, 24, 39, 0.16);
+    }
+
+    .page-thumb-lines span:last-child {
+      width: 65%;
+    }
+
+    .doc-row.is-selected .page-thumb {
+      border-color: rgba(29, 78, 216, 0.4);
+    }
+
+    .doc-row.is-selected .page-thumb-lines span {
+      background: rgba(29, 78, 216, 0.35);
+    }
+
+    .doc-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .doc-name {
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 20px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .doc-stats {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .doc-badge {
+      font-size: 12px;
+      line-height: 16px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--raised);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .doc-row.is-selected .doc-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .preview-foot {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--raised);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-output {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .preview-output-label {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .preview-output-file {
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview-action {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      flex-shrink: 0;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 150ms var(--ease);
+    }
+
+    .preview-action:hover {
+      background: var(--bg);
+      border-color: rgba(17, 24, 39, 0.28);
+    }
+
+    .preview-action:active {
+      transform: scale(0.98);
+    }
+
+    /* Tools Section */
+    .tools-section {
+      padding: 24px 0 32px;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .section-kicker {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 32px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .tool-count {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      min-height: 176px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease), transform 150ms var(--ease);
+    }
+
+    .tool-card:hover {
+      border-color: var(--line-strong);
+      background: #fcfcfd;
+    }
+
+    .tool-card:active {
+      transform: scale(0.99);
+    }
+
+    .tool-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: var(--raised);
+      border: 1px solid var(--line);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+      transition: color 150ms var(--ease), border-color 150ms var(--ease);
+    }
+
+    .tool-card:hover .tool-icon {
+      color: var(--accent);
+      border-color: rgba(29, 78, 216, 0.25);
+    }
+
+    .tool-title {
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .tool-desc {
+      margin: 0 0 20px;
+      font-size: 13px;
+      line-height: 20px;
+      color: var(--text-secondary);
+    }
+
+    .tool-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: color 150ms var(--ease);
+    }
+
+    .tool-card:hover .tool-footer {
+      color: var(--accent);
+    }
+
+    /* Interactive Tool Workspace View */
+    .workspace {
+      padding: 8px 0 40px;
+      max-width: 840px;
+      width: 100%;
+    }
+
+    .workspace-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .back-btn {
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .back-btn:hover {
+      background: var(--raised);
+      color: var(--text);
+    }
+
+    .workspace-meta {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .workspace-title {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .workspace-title .tool-icon {
+      width: 44px;
+      height: 44px;
+      margin-bottom: 0;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(29, 78, 216, 0.2);
+    }
+
+    .workspace-title h2 {
+      margin: 0 0 4px;
+      font-size: 28px;
+      line-height: 32px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    .workspace-title p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--text-secondary);
+    }
+
+    .work-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .drop-zone {
+      border: 1.5px dashed var(--line-strong);
+      border-radius: 12px;
+      background: var(--bg);
+      padding: 40px 24px;
+      text-align: center;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .upload-symbol {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      margin: 0 auto 12px;
+    }
+
+    .drop-zone h3 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+
+    .drop-zone p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--text-secondary);
+    }
+
+    .text-btn {
+      border: 0;
+      background: transparent;
+      padding: 0;
+      color: var(--accent);
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .drop-zone small {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .file-area {
+      margin-top: 20px;
+    }
+
+    .file-area-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      line-height: 20px;
+      margin-bottom: 12px;
+    }
+
+    .file-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .file-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .file-info b {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 20px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-info small {
+      display: block;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .remove-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .remove-btn:hover {
+      background: var(--negative-bg);
+      color: var(--negative);
+    }
+
+    .options {
+      margin-top: 16px;
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .field-label {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .field-label input,
+    .field-label select {
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .option-note {
+      width: 100%;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .action-row {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .action-row .secondary-btn,
+    .action-row .primary-btn {
+      height: 36px;
+    }
+
+    .message {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 20px;
+    }
+
+    .message.success {
+      background: var(--positive-bg);
+      color: var(--positive);
+    }
+
+    .message.error {
+      background: var(--negative-bg);
+      color: var(--negative);
+    }
+
+    .workspace-foot {
+      margin-top: 16px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: auto;
+      padding: 20px 0 0;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .backdrop {
+      display: none;
+    }
+
+    @keyframes fadeRise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 1100px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+
+      .hero-preview {
+        max-width: 560px;
+      }
+
+      .tool-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: -260px;
+        z-index: 20;
+        box-shadow: var(--shadow-float);
+        transition: left 220ms var(--ease);
+      }
+
+      .sidebar.open {
+        left: 0;
+      }
+
+      .backdrop.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 15;
+        background: rgba(17, 24, 39, 0.24);
+      }
+
+      .mobile-menu {
+        display: grid;
+      }
+
+      .topbar {
+        padding: 0 20px;
+      }
+
+      .top-meta {
+        display: none;
+      }
+
+      .content-wrap {
+        padding: 24px 20px;
+      }
+
+      .hero {
+        padding: 12px 0 32px;
+      }
+
+      .hero h1 {
+        font-size: 36px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .tool-grid {
+        grid-template-columns: 1fr;
+      }
+
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
 </head>
 <body>
+  <div class="backdrop" id="backdrop"></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="IARE PDF Tools home">
-        <span class="brand-mark">P<span>+</span></span>
-        <span><b>IARE PDF</b><small>STUDENT WORKSPACE</small></span>
+      <a class="brand" href="#home" id="brandHome" aria-label="IARE PDF home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 2v6h6"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">IARE PDF</span>
+          <span class="brand-sub">Student workspace</span>
+        </span>
       </a>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="nav">
-        <button class="nav-item active" data-view="home"><span>▦</span> All tools</button>
-        <button class="nav-item" data-tool="merge"><span>⇄</span> Merge PDF</button>
-        <button class="nav-item" data-tool="split"><span>⤢</span> Split PDF</button>
-        <button class="nav-item" data-tool="rotate"><span>↻</span> Rotate PDF</button>
-        <button class="nav-item" data-tool="images"><span>▧</span> Images to PDF</button>
+
+      <div class="side-label">Workspace</div>
+      <nav class="nav" aria-label="PDF tools">
+        <button class="nav-item active" data-view="home">
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <rect x="14" y="14" width="7" height="7" rx="1"/>
+            </svg>
+          </span>
+          All tools
+        </button>
+        <button class="nav-item" data-tool="merge">
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 6h13"/>
+              <path d="M8 12h13"/>
+              <path d="M8 18h13"/>
+              <path d="M3 6h.01"/>
+              <path d="M3 12h.01"/>
+              <path d="M3 18h.01"/>
+            </svg>
+          </span>
+          Merge PDF
+        </button>
+        <button class="nav-item" data-tool="split">
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6" cy="6" r="3"/>
+              <path d="M8.12 8.12 12 12"/>
+              <path d="M20 4 8.12 15.88"/>
+              <circle cx="6" cy="18" r="3"/>
+              <path d="M14.8 14.8 20 20"/>
+            </svg>
+          </span>
+          Split PDF
+        </button>
+        <button class="nav-item" data-tool="rotate">
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+              <path d="M21 3v5h-5"/>
+            </svg>
+          </span>
+          Rotate PDF
+        </button>
+        <button class="nav-item" data-tool="images">
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <circle cx="9" cy="9" r="2"/>
+              <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+            </svg>
+          </span>
+          Images to PDF
+        </button>
       </nav>
-      <div class="side-card">
-        <div class="side-card-icon">✦</div>
-        <b>Built for students</b>
-        <p>Organize notes, lab manuals and question banks in one place.</p>
+
+      <div class="sidebar-foot">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Files stay on your device</span>
       </div>
-      <div class="sidebar-bottom"><span class="status-dot"></span> Files stay on your device</div>
     </aside>
 
     <main class="main">
       <header class="topbar">
-        <button class="mobile-menu" id="menuBtn" aria-label="Toggle menu">☰</button>
-        <div class="crumb">Workspace <span>/</span> <b id="crumbCurrent">All tools</b></div>
-        <div class="top-actions"><span class="privacy-pill"><i></i> Private processing</span><div class="avatar">IA</div></div>
+        <div class="topbar-left">
+          <button class="mobile-menu" id="menuBtn" aria-label="Toggle menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="6" x2="20" y2="6"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="18" x2="20" y2="18"/>
+            </svg>
+          </button>
+          <div class="crumb" aria-label="Breadcrumb">
+            <span>Workspace</span>
+            <span aria-hidden="true">/</span>
+            <span class="crumb-current" id="crumbCurrent">All tools</span>
+          </div>
+        </div>
+        <div class="top-meta mono">Local browser processing · No uploads</div>
       </header>
 
-      <section class="hero" id="hero">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="spark">✦</span> YOUR CAMPUS PDF WORKSPACE</div>
-          <h1>Make PDFs work<br><em>for your studies.</em></h1>
-          <p>Simple, fast PDF tools for IARE students. Combine notes, split question banks, and prepare files for submission — right in your browser.</p>
-          <button class="primary-btn" id="heroUpload">Choose a PDF <span>↗</span></button>
-          <div class="hero-note"><span>✓</span> No account required <span>·</span> Your files never leave this browser</div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-          <div class="pdf-sheet"><div class="sheet-top"><span class="pdf-badge">PDF</span><span>•••</span></div><div class="sheet-title"></div><div class="sheet-line"></div><div class="sheet-line short"></div><div class="sheet-chart"><i></i><i></i><i></i><i></i><i></i></div><div class="sheet-line"></div><div class="sheet-line medium"></div></div>
-          <div class="floating-card card-merge"><span>⇄</span><b>Merge files</b><small>2 documents</small></div>
-          <div class="floating-card card-safe"><span>✓</span><b>100% private</b><small>Local processing</small></div>
-          <div class="art-spark">✦</div>
-        </div>
-      </section>
-
-      <section class="tools-section" id="toolsSection">
-        <div class="section-heading"><div><div class="eyebrow muted">PDF UTILITIES</div><h2>Everything you need</h2><p>Choose a tool to get started. No complicated setup.</p></div><div class="tool-count">04 <span>TOOLS</span></div></div>
-        <div class="tool-grid">
-          <button class="tool-card" data-tool="merge"><div class="tool-icon purple">⇄</div><div class="tool-title">Merge PDF <span>↗</span></div><p>Combine multiple PDFs into a single organized document.</p><div class="tool-footer">Combine files <b>→</b></div></button>
-          <button class="tool-card" data-tool="split"><div class="tool-icon blue">⤢</div><div class="tool-title">Split PDF <span>↗</span></div><p>Extract selected pages into a new PDF file.</p><div class="tool-footer">Extract pages <b>→</b></div></button>
-          <button class="tool-card" data-tool="rotate"><div class="tool-icon orange">↻</div><div class="tool-title">Rotate PDF <span>↗</span></div><p>Fix sideways pages and save the corrected document.</p><div class="tool-footer">Fix orientation <b>→</b></div></button>
-          <button class="tool-card" data-tool="images"><div class="tool-icon green">▧</div><div class="tool-title">Images to PDF <span>↗</span></div><p>Turn JPG and PNG images into a shareable PDF.</p><div class="tool-footer">Create PDF <b>→</b></div></button>
-        </div>
-      </section>
-
-      <section class="workspace hidden" id="workspace">
-        <div class="workspace-head"><button class="back-btn" id="backBtn">← All tools</button><span class="workspace-tag">PDF TOOL</span></div>
-        <div class="workspace-title"><div class="tool-icon purple" id="activeIcon">⇄</div><div><h2 id="activeTitle">Merge PDF</h2><p id="activeDescription">Combine multiple PDFs into one file.</p></div></div>
-        <div class="work-panel">
-          <div class="drop-zone" id="dropZone">
-            <div class="upload-symbol">↑</div><h3>Drop your files here</h3><p>or <button class="text-btn" id="browseBtn">browse files</button> from your device</p>
-            <small id="fileHint">PDF files · Up to 20 files · Files are processed locally</small>
-            <input type="file" id="fileInput" hidden multiple accept=".pdf,application/pdf" />
+      <div class="content-wrap">
+        <section class="hero" id="hero">
+          <div class="hero-copy">
+            <div class="hero-kicker">IARE student PDF tools</div>
+            <h1>Organize notes, labs and question banks</h1>
+            <p class="hero-sub">Combine lecture units, extract exam pages, fix sideways scans, and turn lab photos into submission-ready PDFs inside your browser</p>
+            <div class="hero-actions">
+              <button class="primary-btn" id="heroUpload">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                Choose a PDF
+              </button>
+              <a class="secondary-btn" href="#toolsSection">Browse tools</a>
+            </div>
+            <div class="hero-note">
+              <span>No account required</span>
+              <span aria-hidden="true">·</span>
+              <span>Runs offline on your device</span>
+            </div>
           </div>
-          <div class="file-area hidden" id="fileArea"><div class="file-area-head"><b>Your files <span id="fileCount"></span></b><button class="text-btn" id="clearFiles">Clear all</button></div><div id="fileList" class="file-list"></div></div>
-          <div class="options hidden" id="options">
-            <label id="pageRangeLabel" class="field-label hidden">Pages to extract <input id="pageRange" placeholder="Example: 1-3, 5, 8-10" /></label>
-            <label id="rotationLabel" class="field-label hidden">Rotate by <select id="rotation"><option value="90">90° clockwise</option><option value="180">180°</option><option value="270">270° clockwise</option></select></label>
-            <div class="option-note" id="optionNote">Files will be combined in the order shown above.</div>
-          </div>
-          <div class="action-row hidden" id="actionRow"><button class="secondary-btn" id="addMore">＋ Add files</button><button class="primary-btn" id="processBtn">Merge PDFs <span>→</span></button></div>
-          <div class="progress hidden" id="progress"><div class="progress-bar"><i id="progressFill"></i></div><span id="progressText">Processing…</span></div>
-          <div class="message hidden" id="message" role="status"></div>
-        </div>
-        <div class="workspace-foot"><span>🔒</span> Your documents are processed on your device. Nothing is uploaded to a server.</div>
-      </section>
 
-      <footer><span>© 2026 IARE PDF Tools</span><span>Made for student productivity <b>·</b> Runs in your browser</span></footer>
+          <div class="hero-preview" aria-label="Example merge queue preview">
+            <div class="preview-head">
+              <span class="preview-title">Merge queue</span>
+              <span class="preview-meta mono">3 files · 18 pages · 2.4 MB</span>
+            </div>
+            <div class="doc-stack">
+              <div class="doc-row is-selected">
+                <div class="page-thumb" aria-hidden="true">
+                  <div class="page-thumb-lines"><span></span><span></span><span></span></div>
+                </div>
+                <div class="doc-info">
+                  <div class="doc-name">CS402_Unit3_Notes.pdf</div>
+                  <div class="doc-stats mono">8 pages · 1.1 MB</div>
+                </div>
+                <span class="doc-badge mono">pp. 1–8</span>
+              </div>
+              <div class="doc-row">
+                <div class="page-thumb" aria-hidden="true">
+                  <div class="page-thumb-lines"><span></span><span></span><span></span></div>
+                </div>
+                <div class="doc-info">
+                  <div class="doc-name">DBMS_Lab_Record_Exp1-4.pdf</div>
+                  <div class="doc-stats mono">6 pages · 840 KB</div>
+                </div>
+                <span class="doc-badge mono">pp. 9–14</span>
+              </div>
+              <div class="doc-row">
+                <div class="page-thumb" aria-hidden="true">
+                  <div class="page-thumb-lines"><span></span><span></span><span></span></div>
+                </div>
+                <div class="doc-info">
+                  <div class="doc-name">Model_Question_Bank_2025.pdf</div>
+                  <div class="doc-stats mono">4 pages · 490 KB</div>
+                </div>
+                <span class="doc-badge mono">pp. 15–18</span>
+              </div>
+            </div>
+            <div class="preview-foot">
+              <div class="preview-output">
+                <span class="preview-output-label">Output file</span>
+                <span class="preview-output-file mono">Semester_Unit3_Pack.pdf</span>
+              </div>
+              <button class="preview-action" data-tool="merge">Open Merge PDF</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="tools-section" id="toolsSection">
+          <div class="section-heading">
+            <div>
+              <div class="section-kicker">Utilities</div>
+              <h2>Four tools for campus files</h2>
+            </div>
+            <div class="tool-count mono">4 tools</div>
+          </div>
+          <div class="tool-grid">
+            <button class="tool-card" data-tool="merge">
+              <div class="tool-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 6h13"/>
+                  <path d="M8 12h13"/>
+                  <path d="M8 18h13"/>
+                  <path d="M3 6h.01"/>
+                  <path d="M3 12h.01"/>
+                  <path d="M3 18h.01"/>
+                </svg>
+              </div>
+              <div class="tool-title">Merge PDF</div>
+              <p class="tool-desc">Combine unit notes, assignments, or lab records into one document</p>
+              <div class="tool-footer">
+                <span>Combine files</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/>
+                  <path d="m12 5 7 7-7 7"/>
+                </svg>
+              </div>
+            </button>
+
+            <button class="tool-card" data-tool="split">
+              <div class="tool-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="6" cy="6" r="3"/>
+                  <path d="M8.12 8.12 12 12"/>
+                  <path d="M20 4 8.12 15.88"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <path d="M14.8 14.8 20 20"/>
+                </svg>
+              </div>
+              <div class="tool-title">Split PDF</div>
+              <p class="tool-desc">Extract selected pages from a syllabus or question bank into a new file</p>
+              <div class="tool-footer">
+                <span>Extract pages</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/>
+                  <path d="m12 5 7 7-7 7"/>
+                </svg>
+              </div>
+            </button>
+
+            <button class="tool-card" data-tool="rotate">
+              <div class="tool-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                </svg>
+              </div>
+              <div class="tool-title">Rotate PDF</div>
+              <p class="tool-desc">Fix sideways scanned pages and save the corrected document</p>
+              <div class="tool-footer">
+                <span>Fix orientation</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/>
+                  <path d="m12 5 7 7-7 7"/>
+                </svg>
+              </div>
+            </button>
+
+            <button class="tool-card" data-tool="images">
+              <div class="tool-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="9" cy="9" r="2"/>
+                  <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+                </svg>
+              </div>
+              <div class="tool-title">Images to PDF</div>
+              <p class="tool-desc">Turn JPG and PNG photos of handwritten notes into a PDF</p>
+              <div class="tool-footer">
+                <span>Create PDF</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14"/>
+                  <path d="m12 5 7 7-7 7"/>
+                </svg>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="workspace hidden" id="workspace">
+          <div class="workspace-head">
+            <button class="back-btn" id="backBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5"/>
+                <path d="m12 19-7-7 7-7"/>
+              </svg>
+              All tools
+            </button>
+          </div>
+
+          <div class="workspace-title">
+            <div class="tool-icon" id="activeIcon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 6h13"/>
+                <path d="M8 12h13"/>
+                <path d="M8 18h13"/>
+                <path d="M3 6h.01"/>
+                <path d="M3 12h.01"/>
+                <path d="M3 18h.01"/>
+              </svg>
+            </div>
+            <div>
+              <h2 id="activeTitle">Merge PDF</h2>
+              <p id="activeDescription">Combine multiple PDFs into one file</p>
+            </div>
+          </div>
+
+          <div class="work-panel">
+            <div class="drop-zone" id="dropZone">
+              <div class="upload-symbol" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <h3>Drop your files here</h3>
+              <p>or <button class="text-btn" id="browseBtn" type="button">browse files</button> from your device</p>
+              <small id="fileHint" class="mono">PDF files · Up to 20 files · Local only</small>
+              <input type="file" id="fileInput" hidden multiple accept=".pdf,application/pdf">
+            </div>
+
+            <div class="file-area hidden" id="fileArea">
+              <div class="file-area-head">
+                <span>Selected files <span id="fileCount" class="mono"></span></span>
+                <button class="text-btn" id="clearFiles" type="button">Clear all</button>
+              </div>
+              <div id="fileList" class="file-list"></div>
+            </div>
+
+            <div class="options hidden" id="options">
+              <label id="pageRangeLabel" class="field-label hidden">
+                Pages to extract
+                <input id="pageRange" placeholder="Example: 1-3, 5, 8-10">
+              </label>
+              <label id="rotationLabel" class="field-label hidden">
+                Rotate by
+                <select id="rotation">
+                  <option value="90">90° clockwise</option>
+                  <option value="180">180°</option>
+                  <option value="270">270° clockwise</option>
+                </select>
+              </label>
+              <div class="option-note" id="optionNote">Files are combined in the order listed above</div>
+            </div>
+
+            <div class="action-row hidden" id="actionRow">
+              <button class="secondary-btn" id="addMore" type="button">Add files</button>
+              <button class="primary-btn" id="processBtn" type="button">Merge PDFs</button>
+            </div>
+
+            <div class="message hidden" id="message" role="status"></div>
+          </div>
+
+          <div class="workspace-foot">Documents are processed locally in your browser without server uploads</div>
+        </section>
+
+        <footer>
+          <span>© 2026 IARE PDF</span>
+          <span>Local browser workspace</span>
+        </footer>
+      </div>
     </main>
   </div>
-  <script src="app.js"></script>
+
+  <script>
+    const TOOLS = {
+      merge: {
+        title: "Merge PDF",
+        desc: "Combine multiple PDFs into one organized file",
+        action: "Merge PDFs",
+        hint: "PDF files · Up to 20 files · Local only",
+        accept: ".pdf,application/pdf",
+        multiple: true,
+        note: "Files are combined in the order listed above"
+      },
+      split: {
+        title: "Split PDF",
+        desc: "Extract selected pages into a new PDF file",
+        action: "Extract pages",
+        hint: "1 PDF file · Select page ranges · Local only",
+        accept: ".pdf,application/pdf",
+        multiple: false,
+        note: "Enter comma-separated pages or ranges"
+      },
+      rotate: {
+        title: "Rotate PDF",
+        desc: "Fix sideways pages and save the corrected document",
+        action: "Rotate PDF",
+        hint: "1 PDF file · 90°, 180°, or 270° · Local only",
+        accept: ".pdf,application/pdf",
+        multiple: false,
+        note: "Rotation applies to every page in the file"
+      },
+      images: {
+        title: "Images to PDF",
+        desc: "Pack JPG and PNG images into a single PDF",
+        action: "Create PDF",
+        hint: "JPG or PNG images · Up to 20 files · Local only",
+        accept: "image/png,image/jpeg,.jpg,.jpeg,.png",
+        multiple: true,
+        note: "Images are placed one per page in the order listed"
+      }
+    };
+
+    const hero = document.getElementById("hero");
+    const toolsSection = document.getElementById("toolsSection");
+    const workspace = document.getElementById("workspace");
+    const crumbCurrent = document.getElementById("crumbCurrent");
+    const sidebar = document.getElementById("sidebar");
+    const backdrop = document.getElementById("backdrop");
+    const menuBtn = document.getElementById("menuBtn");
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const fileArea = document.getElementById("fileArea");
+    const fileList = document.getElementById("fileList");
+    const fileCount = document.getElementById("fileCount");
+    const options = document.getElementById("options");
+    const actionRow = document.getElementById("actionRow");
+    const pageRangeLabel = document.getElementById("pageRangeLabel");
+    const rotationLabel = document.getElementById("rotationLabel");
+    const optionNote = document.getElementById("optionNote");
+    const activeTitle = document.getElementById("activeTitle");
+    const activeDescription = document.getElementById("activeDescription");
+    const fileHint = document.getElementById("fileHint");
+    const processBtn = document.getElementById("processBtn");
+    const message = document.getElementById("message");
+
+    let currentTool = null;
+    let files = [];
+
+    function closeMenu() {
+      sidebar.classList.remove("open");
+      backdrop.classList.remove("open");
+    }
+
+    function setActiveNav(tool) {
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        const match = tool ? btn.dataset.tool === tool : btn.dataset.view === "home";
+        btn.classList.toggle("active", match);
+      });
+    }
+
+    function showHome() {
+      currentTool = null;
+      files = [];
+      renderFiles();
+      hero.classList.remove("hidden");
+      toolsSection.classList.remove("hidden");
+      workspace.classList.add("hidden");
+      crumbCurrent.textContent = "All tools";
+      setActiveNav(null);
+      closeMenu();
+    }
+
+    function showTool(key) {
+      const cfg = TOOLS[key];
+      if (!cfg) return;
+      currentTool = key;
+      files = [];
+      message.classList.add("hidden");
+      hero.classList.add("hidden");
+      toolsSection.classList.add("hidden");
+      workspace.classList.remove("hidden");
+      crumbCurrent.textContent = cfg.title;
+      activeTitle.textContent = cfg.title;
+      activeDescription.textContent = cfg.desc;
+      fileHint.textContent = cfg.hint;
+      optionNote.textContent = cfg.note;
+      processBtn.textContent = cfg.action;
+      fileInput.accept = cfg.accept;
+      fileInput.multiple = cfg.multiple;
+      pageRangeLabel.classList.toggle("hidden", key !== "split");
+      rotationLabel.classList.toggle("hidden", key !== "rotate");
+      setActiveNav(key);
+      renderFiles();
+      closeMenu();
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return Math.round(bytes / 1024) + " KB";
+      return (bytes / 1048576).toFixed(1) + " MB";
+    }
+
+    function renderFiles() {
+      const hasFiles = files.length > 0;
+      fileArea.classList.toggle("hidden", !hasFiles);
+      options.classList.toggle("hidden", !hasFiles);
+      actionRow.classList.toggle("hidden", !hasFiles);
+      fileCount.textContent = hasFiles ? "(" + files.length + ")" : "";
+      fileList.innerHTML = "";
+      files.forEach((f, idx) => {
+        const row = document.createElement("div");
+        row.className = "file-item";
+        row.innerHTML = `
+          <div class="page-thumb" aria-hidden="true"><div class="page-thumb-lines"><span></span><span></span></div></div>
+          <div class="file-info">
+            <b></b>
+            <small class="mono"></small>
+          </div>
+          <button class="remove-btn" type="button" aria-label="Remove file">&times;</button>
+        `;
+        row.querySelector("b").textContent = f.name;
+        row.querySelector("small").textContent = formatSize(f.size);
+        row.querySelector(".remove-btn").addEventListener("click", () => {
+          files.splice(idx, 1);
+          renderFiles();
+        });
+        fileList.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll("[data-tool]").forEach((el) => {
+      el.addEventListener("click", () => showTool(el.dataset.tool));
+    });
+    document.querySelector('[data-view="home"]').addEventListener("click", showHome);
+    document.getElementById("brandHome").addEventListener("click", (e) => {
+      e.preventDefault();
+      showHome();
+    });
+    document.getElementById("backBtn").addEventListener("click", showHome);
+    document.getElementById("heroUpload").addEventListener("click", () => {
+      showTool("merge");
+      fileInput.click();
+    });
+    document.getElementById("browseBtn").addEventListener("click", () => fileInput.click());
+    document.getElementById("addMore").addEventListener("click", () => fileInput.click());
+    document.getElementById("clearFiles").addEventListener("click", () => {
+      files = [];
+      renderFiles();
+    });
+
+    fileInput.addEventListener("change", () => {
+      const picked = Array.from(fileInput.files || []);
+      if (!picked.length) return;
+      files = currentTool && TOOLS[currentTool].multiple ? files.concat(picked).slice(0, 20) : [picked[0]];
+      fileInput.value = "";
+      renderFiles();
+    });
+
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      const dropped = Array.from(e.dataTransfer.files || []);
+      if (!dropped.length) return;
+      files = currentTool && TOOLS[currentTool].multiple ? files.concat(dropped).slice(0, 20) : [dropped[0]];
+      renderFiles();
+    });
+
+    processBtn.addEventListener("click", () => {
+      message.className = "message success";
+      message.textContent = "Preview mode: connect your PDF processing script (pdf-lib) here to export locally.";
+      message.classList.remove("hidden");
+    });
+
+    menuBtn.addEventListener("click", () => {
+      sidebar.classList.toggle("open");
+      backdrop.classList.toggle("open");
+    });
+    backdrop.addEventListener("click", closeMenu);
+  </script>
 </body>
 </html>
