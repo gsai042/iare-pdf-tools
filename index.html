@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
     :root {
       --bg: #f6f7f9;
@@ -899,6 +900,75 @@
       color: var(--negative);
     }
 
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .move-btn {
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .move-btn:hover:not(:disabled) {
+      background: var(--raised);
+      color: var(--text);
+    }
+
+    .move-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .primary-btn:disabled,
+    .secondary-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .progress {
+      margin-top: 16px;
+    }
+
+    .progress-bar {
+      height: 4px;
+      border-radius: 4px;
+      background: var(--raised);
+      overflow: hidden;
+    }
+
+    .progress-bar i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: var(--accent);
+      transition: width 220ms var(--ease);
+    }
+
+    .progress span {
+      display: block;
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--text-muted);
+    }
+
+    .message a {
+      color: inherit;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
     .options {
       margin-top: 16px;
       display: flex;
@@ -1416,6 +1486,11 @@
               <button class="primary-btn" id="processBtn" type="button">Merge PDFs</button>
             </div>
 
+            <div class="progress hidden" id="progress">
+              <div class="progress-bar"><i id="progressFill"></i></div>
+              <span id="progressText" class="mono">Processing…</span>
+            </div>
+
             <div class="message hidden" id="message" role="status"></div>
           </div>
 
@@ -1463,8 +1538,8 @@
         title: "Images to PDF",
         desc: "Pack JPG and PNG images into a single PDF",
         action: "Create PDF",
-        hint: "JPG or PNG images · Up to 20 files · Local only",
-        accept: "image/png,image/jpeg,.jpg,.jpeg,.png",
+        hint: "JPG, PNG, or WebP images · Up to 20 files · Local only",
+        accept: "image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp",
         multiple: true,
         note: "Images are placed one per page in the order listed"
       }
@@ -1485,16 +1560,70 @@
     const options = document.getElementById("options");
     const actionRow = document.getElementById("actionRow");
     const pageRangeLabel = document.getElementById("pageRangeLabel");
+    const pageRangeInput = document.getElementById("pageRange");
     const rotationLabel = document.getElementById("rotationLabel");
+    const rotationSelect = document.getElementById("rotation");
     const optionNote = document.getElementById("optionNote");
     const activeTitle = document.getElementById("activeTitle");
     const activeDescription = document.getElementById("activeDescription");
     const fileHint = document.getElementById("fileHint");
     const processBtn = document.getElementById("processBtn");
+    const addMoreBtn = document.getElementById("addMore");
+    const progressEl = document.getElementById("progress");
+    const progressFill = document.getElementById("progressFill");
+    const progressText = document.getElementById("progressText");
     const message = document.getElementById("message");
 
     let currentTool = null;
     let files = [];
+    let lastDownloadUrl = null;
+
+    function revokeDownloadUrl() {
+      if (lastDownloadUrl) {
+        URL.revokeObjectURL(lastDownloadUrl);
+        lastDownloadUrl = null;
+      }
+    }
+
+    function setProgress(pct, text) {
+      progressEl.classList.remove("hidden");
+      progressFill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+      if (text) progressText.textContent = text;
+    }
+
+    function hideProgress() {
+      progressEl.classList.add("hidden");
+      progressFill.style.width = "0%";
+    }
+
+    function showError(text) {
+      message.className = "message error";
+      message.textContent = text;
+      message.classList.remove("hidden");
+    }
+
+    function showSuccess(text, filename, bytes) {
+      revokeDownloadUrl();
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      lastDownloadUrl = url;
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      message.className = "message success";
+      message.textContent = text + " ";
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.textContent = "Download " + filename;
+      message.appendChild(link);
+      message.classList.remove("hidden");
+    }
 
     function closeMenu() {
       sidebar.classList.remove("open");
@@ -1511,6 +1640,8 @@
     function showHome() {
       currentTool = null;
       files = [];
+      revokeDownloadUrl();
+      hideProgress();
       renderFiles();
       hero.classList.remove("hidden");
       toolsSection.classList.remove("hidden");
@@ -1525,6 +1656,8 @@
       if (!cfg) return;
       currentTool = key;
       files = [];
+      revokeDownloadUrl();
+      hideProgress();
       message.classList.add("hidden");
       hero.classList.add("hidden");
       toolsSection.classList.add("hidden");
@@ -1539,6 +1672,10 @@
       fileInput.multiple = cfg.multiple;
       pageRangeLabel.classList.toggle("hidden", key !== "split");
       rotationLabel.classList.toggle("hidden", key !== "rotate");
+      addMoreBtn.classList.toggle("hidden", !cfg.multiple);
+      const activeIcon = document.getElementById("activeIcon");
+      const navSvg = document.querySelector(`.nav-item[data-tool="${key}"] .nav-icon`);
+      if (activeIcon && navSvg) activeIcon.innerHTML = navSvg.innerHTML;
       setActiveNav(key);
       renderFiles();
       closeMenu();
@@ -1552,6 +1689,7 @@
 
     function renderFiles() {
       const hasFiles = files.length > 0;
+      const isMulti = currentTool && TOOLS[currentTool].multiple;
       fileArea.classList.toggle("hidden", !hasFiles);
       options.classList.toggle("hidden", !hasFiles);
       actionRow.classList.toggle("hidden", !hasFiles);
@@ -1566,16 +1704,138 @@
             <b></b>
             <small class="mono"></small>
           </div>
-          <button class="remove-btn" type="button" aria-label="Remove file">&times;</button>
+          <div class="item-actions"></div>
         `;
         row.querySelector("b").textContent = f.name;
         row.querySelector("small").textContent = formatSize(f.size);
-        row.querySelector(".remove-btn").addEventListener("click", () => {
+        const actions = row.querySelector(".item-actions");
+
+        if (isMulti && files.length > 1) {
+          const up = document.createElement("button");
+          up.className = "move-btn";
+          up.type = "button";
+          up.setAttribute("aria-label", "Move file up");
+          up.textContent = "↑";
+          up.disabled = idx === 0;
+          up.addEventListener("click", () => {
+            [files[idx - 1], files[idx]] = [files[idx], files[idx - 1]];
+            renderFiles();
+          });
+
+          const down = document.createElement("button");
+          down.className = "move-btn";
+          down.type = "button";
+          down.setAttribute("aria-label", "Move file down");
+          down.textContent = "↓";
+          down.disabled = idx === files.length - 1;
+          down.addEventListener("click", () => {
+            [files[idx + 1], files[idx]] = [files[idx], files[idx + 1]];
+            renderFiles();
+          });
+          actions.append(up, down);
+        }
+
+        const rm = document.createElement("button");
+        rm.className = "remove-btn";
+        rm.type = "button";
+        rm.setAttribute("aria-label", "Remove file");
+        rm.textContent = "×";
+        rm.addEventListener("click", () => {
           files.splice(idx, 1);
           renderFiles();
         });
+        actions.appendChild(rm);
         fileList.appendChild(row);
       });
+    }
+
+    function baseName(filename) {
+      return filename.replace(/\.[^.]+$/, "") || "document";
+    }
+
+    function parsePageRanges(raw, totalPages) {
+      const cleaned = raw.trim();
+      if (!cleaned) {
+        throw new Error("Enter pages or ranges to extract, such as 1-3, 5");
+      }
+      const indices = [];
+      for (const token of cleaned.split(",")) {
+        const part = token.trim();
+        if (!part) continue;
+        if (/^\d+$/.test(part)) {
+          const n = Number(part);
+          if (n < 1 || n > totalPages) {
+            throw new Error(`Page ${n} is out of bounds (document has ${totalPages} pages)`);
+          }
+          indices.push(n - 1);
+        } else {
+          const m = /^(\d+)\s*-\s*(\d+)$/.exec(part);
+          if (!m) {
+            throw new Error(`Invalid page range "${part}"`);
+          }
+          const start = Number(m[1]);
+          const end = Number(m[2]);
+          if (start > end) {
+            throw new Error(`Range "${part}" starts higher than it ends`);
+          }
+          if (start < 1 || end > totalPages) {
+            throw new Error(`Range "${part}" is out of bounds (document has ${totalPages} pages)`);
+          }
+          for (let p = start; p <= end; p++) indices.push(p - 1);
+        }
+      }
+      if (!indices.length) {
+        throw new Error("No pages selected");
+      }
+      return indices;
+    }
+
+    function isPngBytes(u8) {
+      return u8.length >= 8 && u8[0] === 0x89 && u8[1] === 0x50 && u8[2] === 0x4E && u8[3] === 0x47;
+    }
+
+    function isJpegBytes(u8) {
+      return u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF;
+    }
+
+    async function rasterizeToPngBytes(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error(`Could not decode image "${file.name}"`));
+          el.src = url;
+        });
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        const blob = await new Promise((resolve, reject) =>
+          canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(`Failed to convert "${file.name}"`))), "image/png")
+        );
+        return new Uint8Array(await blob.arrayBuffer());
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    async function embedImageFile(pdfDoc, file) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (isPngBytes(bytes)) {
+        return await pdfDoc.embedPng(bytes);
+      }
+      if (isJpegBytes(bytes)) {
+        try {
+          return await pdfDoc.embedJpg(bytes);
+        } catch {
+          const pngBytes = await rasterizeToPngBytes(file);
+          return await pdfDoc.embedPng(pngBytes);
+        }
+      }
+      const pngBytes = await rasterizeToPngBytes(file);
+      return await pdfDoc.embedPng(pngBytes);
     }
 
     document.querySelectorAll("[data-tool]").forEach((el) => {
@@ -1592,15 +1852,18 @@
       fileInput.click();
     });
     document.getElementById("browseBtn").addEventListener("click", () => fileInput.click());
-    document.getElementById("addMore").addEventListener("click", () => fileInput.click());
+    addMoreBtn.addEventListener("click", () => fileInput.click());
     document.getElementById("clearFiles").addEventListener("click", () => {
       files = [];
+      message.classList.add("hidden");
+      hideProgress();
       renderFiles();
     });
 
     fileInput.addEventListener("change", () => {
       const picked = Array.from(fileInput.files || []);
       if (!picked.length) return;
+      message.classList.add("hidden");
       files = currentTool && TOOLS[currentTool].multiple ? files.concat(picked).slice(0, 20) : [picked[0]];
       fileInput.value = "";
       renderFiles();
@@ -1616,14 +1879,104 @@
       dropZone.classList.remove("dragover");
       const dropped = Array.from(e.dataTransfer.files || []);
       if (!dropped.length) return;
+      message.classList.add("hidden");
       files = currentTool && TOOLS[currentTool].multiple ? files.concat(dropped).slice(0, 20) : [dropped[0]];
       renderFiles();
     });
 
-    processBtn.addEventListener("click", () => {
-      message.className = "message success";
-      message.textContent = "Preview mode: connect your PDF processing script (pdf-lib) here to export locally.";
-      message.classList.remove("hidden");
+    processBtn.addEventListener("click", async () => {
+      if (!currentTool || !files.length) return;
+      if (!window.PDFLib) {
+        showError("PDF engine is still loading or blocked. Check your connection and try again.");
+        return;
+      }
+
+      const { PDFDocument, degrees } = window.PDFLib;
+      message.classList.add("hidden");
+      processBtn.disabled = true;
+      addMoreBtn.disabled = true;
+
+      try {
+        if (currentTool === "merge") {
+          if (files.length < 2) {
+            throw new Error("Add at least 2 PDF files to merge");
+          }
+          const outDoc = await PDFDocument.create();
+          for (let i = 0; i < files.length; i++) {
+            setProgress(Math.round(((i + 0.5) / files.length) * 85), `Reading ${files[i].name}…`);
+            const srcBytes = await files[i].arrayBuffer();
+            const srcDoc = await PDFDocument.load(srcBytes);
+            const copied = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+            copied.forEach((p) => outDoc.addPage(p));
+          }
+          setProgress(95, "Saving merged PDF…");
+          const outBytes = await outDoc.save();
+          const outName = baseName(files[0].name) + "-merged.pdf";
+          setProgress(100, "Done");
+          showSuccess(`Merged ${files.length} files (${outDoc.getPageCount()} pages).`, outName, outBytes);
+        } else if (currentTool === "split") {
+          setProgress(25, `Reading ${files[0].name}…`);
+          const srcDoc = await PDFDocument.load(await files[0].arrayBuffer());
+          const indices = parsePageRanges(pageRangeInput.value, srcDoc.getPageCount());
+          setProgress(65, `Extracting ${indices.length} pages…`);
+          const outDoc = await PDFDocument.create();
+          const copied = await outDoc.copyPages(srcDoc, indices);
+          copied.forEach((p) => outDoc.addPage(p));
+          setProgress(95, "Saving extracted PDF…");
+          const outBytes = await outDoc.save();
+          const outName = baseName(files[0].name) + "-split.pdf";
+          setProgress(100, "Done");
+          showSuccess(`Extracted ${indices.length} of ${srcDoc.getPageCount()} pages.`, outName, outBytes);
+        } else if (currentTool === "rotate") {
+          const delta = Number(rotationSelect.value);
+          setProgress(30, `Reading ${files[0].name}…`);
+          const doc = await PDFDocument.load(await files[0].arrayBuffer());
+          const pages = doc.getPages();
+          pages.forEach((page) => {
+            const current = page.getRotation().angle;
+            page.setRotation(degrees((current + delta) % 360));
+          });
+          setProgress(90, "Saving rotated PDF…");
+          const outBytes = await doc.save();
+          const outName = `${baseName(files[0].name)}-rotated-${delta}.pdf`;
+          setProgress(100, "Done");
+          showSuccess(`Rotated ${pages.length} pages by ${delta}°.`, outName, outBytes);
+        } else if (currentTool === "images") {
+          const outDoc = await PDFDocument.create();
+          for (let i = 0; i < files.length; i++) {
+            setProgress(Math.round(((i + 0.5) / files.length) * 85), `Embedding ${files[i].name}…`);
+            const embedded = await embedImageFile(outDoc, files[i]);
+            const landscape = embedded.width > embedded.height;
+            const pageW = landscape ? 841.89 : 595.28;
+            const pageH = landscape ? 595.28 : 841.89;
+            const margin = 20;
+            const maxW = pageW - margin * 2;
+            const maxH = pageH - margin * 2;
+            const scale = Math.min(maxW / embedded.width, maxH / embedded.height, 1);
+            const drawW = embedded.width * scale;
+            const drawH = embedded.height * scale;
+            const page = outDoc.addPage([pageW, pageH]);
+            page.drawImage(embedded, {
+              x: (pageW - drawW) / 2,
+              y: (pageH - drawH) / 2,
+              width: drawW,
+              height: drawH
+            });
+          }
+          setProgress(95, "Saving PDF…");
+          const outBytes = await outDoc.save();
+          const outName = files.length === 1 ? baseName(files[0].name) + ".pdf" : "iare-images.pdf";
+          setProgress(100, "Done");
+          showSuccess(`Created ${files.length}-page PDF.`, outName, outBytes);
+        }
+      } catch (err) {
+        hideProgress();
+        const msg = err && err.message ? err.message : "Could not process files";
+        showError(msg.includes("encrypted") ? "Encrypted or password-protected PDFs cannot be processed locally" : msg);
+      } finally {
+        processBtn.disabled = false;
+        addMoreBtn.disabled = false;
+      }
     });
 
     menuBtn.addEventListener("click", () => {
